@@ -1,15 +1,14 @@
 # Roadmap
 
-Public list of planned tasks and features. Items are added as they are identified and moved to
-**Done** when shipped.
+Planned tasks and features. Items move to Done once released.
 
 ## Next
 
-- [ ] **Publish to PyPI**
-  - Finalize package metadata and README for the public release.
+- [ ] Publish to PyPI
+  - Finalize package metadata and README for the release.
   - Add a release workflow using GitHub Trusted Publishing on version tags to build the sdist
     and wheel and upload them to PyPI.
-  - Verify installation with `pip install subsonic-listenbrainz-adapter` and the `slb` CLI.
+  - Verify `pip install subsonic-listenbrainz-adapter` and the `slb` CLI.
 
 ## Planned
 
@@ -17,7 +16,7 @@ Public list of planned tasks and features. Items are added as they are identifie
 
 ## Done
 
-- [x] Serve mode with ListenBrainz- and Maloja-compatible HTTP ingress.
-- [x] Poll mode (`slb run` / `slb sync`) with backfill policies.
-- [x] Conservative MusicBrainz-first matching with an authoritative SQLite delivery ledger.
-- [x] Multi-platform container images on Docker Hub and GitHub Container Registry (`ghcr.io`).
+- [x] Serve mode with ListenBrainz- and Maloja-compatible HTTP endpoints.
+- [x] Poll mode (`slb run` / `slb sync`) with configurable backfill.
+- [x] MusicBrainz-first matching with a SQLite delivery ledger.
+- [x] Multi-platform images on Docker Hub and GitHub Container Registry (`ghcr.io`).

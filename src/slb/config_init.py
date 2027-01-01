@@ -13,8 +13,8 @@ STARTER_CONFIG = """\
 state_dir = "data"
 log_level = "INFO"
 
-# Primary workflow: `slb serve` (also the default command) accepts ListenBrainz/Maloja
-# pushes over HTTP and scrobbles them to the configured Subsonic server(s).
+# `slb serve` (also the default command) accepts ListenBrainz/Maloja pushes over HTTP
+# and scrobbles them to the configured Subsonic server(s).
 [ingress]
 listen = "0.0.0.0:9078"
 protocol = "listenbrainz"      # listenbrainz | maloja | both
@@ -24,7 +24,7 @@ username = "slb"               # returned by /1/validate-token
 # token = "replace-with-a-secret"
 # token_file = "/run/secrets/ingress_token"
 
-# Optional autonomous poll alternative used by `slb run` and `slb sync`.
+# Optional poll mode used by `slb run` and `slb sync`.
 # [listenbrainz]
 # url = "https://api.listenbrainz.org"
 # token_file = "/run/secrets/listenbrainz_token"

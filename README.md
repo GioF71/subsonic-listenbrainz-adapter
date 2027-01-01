@@ -1,75 +1,66 @@
 # Subsonic ListenBrainz Adapter
 
-A small scrobble bridge for Subsonic/OpenSubsonic music servers. It receives listens that are
-already being scrobbled elsewhere, matches each one to the right track in your library and
-delivers it to one or more configured servers — [LMS](https://github.com/epoupon/lms) and
-[Navidrome](https://github.com/navidrome/navidrome) are the primary targets.
+A small scrobble bridge for Subsonic/OpenSubsonic music servers such as LMS and Navidrome.
+It receives listens from scrobblers or from a ListenBrainz account, matches each one to a
+track in your library, and writes the play to one or more servers with the original timestamp.
 
-The main use case is **serve mode** (the default): the adapter exposes ListenBrainz- and/or
-Maloja-compatible HTTP endpoints. Scrobblers and players submit listens to it instead of (or in
-addition to) ListenBrainz, and it immediately writes the plays to your Subsonic servers. It
-matches conservatively: MusicBrainz recording IDs first, then release/title/artist metadata,
-and records ambiguity as unmatched rather than guessing. A local SQLite ledger makes delivery
-idempotent across restarts and retries.
+The default command is `slb serve`. It exposes ListenBrainz- and Maloja-compatible HTTP
+endpoints for scrobblers and players, then matches and delivers incoming listens. A local
+SQLite database keeps the listen history and per-server delivery state, so restarts and retries
+do not create duplicate scrobbles. Matching uses MusicBrainz IDs first and falls back to
+release, title, artist and album metadata; ambiguous listens are left unmatched.
 
-If nothing pushes to the adapter, it can instead poll a [ListenBrainz](https://listenbrainz.org)
-account directly with `slb run` (continuous) or `slb sync` (one-off).
+If nothing pushes to the adapter, `slb run` can poll a [ListenBrainz](https://listenbrainz.org)
+account continuously, and `slb sync` can run a single pass.
 
-## Ways to use it
+## Usage modes
 
-### Push / serve mode (primary, default)
+### Serve mode (default)
 
 ```text
 Player or scrobbler ──► adapter :9078 ──► LMS / Navidrome
                          (ListenBrainz or Maloja API)
 ```
 
-Run `slb` (or `slb serve`) and connect it in one of two ways:
+Run `slb` or `slb serve`, then connect a client in one of two ways:
 
-1. **Point a scrobbler directly at the adapter.** Any player or scrobbler that supports a
-   custom ListenBrainz or Maloja URL can submit to the adapter itself. Configure the adapter as
-   the server URL and use the configured `ingress.token`.
-2. **Add the adapter as a Client in an existing [Multi-Scrobbler](https://foxxmd.github.io/multi-scrobbler/) setup.** Keep your existing
-   clients and scrobbling flow, and add a new [ListenBrainz](https://foxxmd.github.io/multi-scrobbler/configuration/clients/listenbrainz/) or [Maloja](https://foxxmd.github.io/multi-scrobbler/configuration/clients/maloja/) **Client** pointing at the
-   adapter (see [Multi-Scrobbler](#multi-scrobbler)). This is the easiest way to fit the adapter
-   into an already-running [Multi-Scrobbler](https://foxxmd.github.io/multi-scrobbler/) setup.
+1. Point a player or scrobbler that supports a custom ListenBrainz or Maloja URL at the
+   adapter, using the configured `ingress.token`.
+2. Add the adapter as a ListenBrainz or Maloja Client in an existing
+   [Multi-Scrobbler](https://foxxmd.github.io/multi-scrobbler/) setup. Existing clients keep
+   working and the adapter appears as an additional destination.
 
-Both use the same ingress and delivery path; see
-[Serve mode](#serve-mode-default-emulating-listenbrainz-or-maloja) for endpoints and
+See [Serve mode](#serve-mode-default-emulating-listenbrainz-or-maloja) for endpoints and
 configuration.
 
-### Run mode (alternative)
+### Poll mode
 
 ```text
 ListenBrainz account ──► adapter (slb run / slb sync) ──► LMS / Navidrome
 ```
 
-For autonomous operation without a pushing client, configure `[listenbrainz]` with an API
-token and let the adapter pull listens from that account. `slb run` polls continuously using
-`listenbrainz.poll_interval` and retries failed passes/deliveries with exponential backoff;
-`slb sync` performs one pass (with `--dry-run`, `--refresh` and `--backfill` options). Run mode
-reuses the same matching and delivery ledger, and needs no ingress port or pushing scrobbler.
-The trade-off is polling latency plus an initial backfill policy (`latest:100` by default). See
-[Run mode](#run-mode-alternative).
+Configure `[listenbrainz]` with an API token to pull listens from an account. `slb run` polls
+continuously using `listenbrainz.poll_interval` and retries failed passes or deliveries with
+exponential backoff. `slb sync` runs one pass and accepts `--dry-run`, `--refresh` and
+`--backfill`. Poll mode uses the same matcher and delivery ledger. Its main trade-off is poll
+latency, plus the initial history backfill policy (`latest:100` by default).
 
 ## Status
 
-Configuration, both HTTP clients, the SQLite schema, `slb doctor`, `slb report`, continuous
-`slb serve` (primary/default: HTTP ingress emulating ListenBrainz and/or Maloja), continuous
-polling `slb run`, and one-shot `slb sync` (ingest, crawl, match, deliver) work. Planned tasks
-and features are tracked in [`ROADMAP.md`](ROADMAP.md).
+Serve mode, poll mode, library indexing, matching, delivery, `slb doctor`, `slb report` and
+configuration commands are implemented. Planned work is listed in [`ROADMAP.md`](ROADMAP.md).
 
 ```console
 $ slb doctor
 config                     ok    environment only, 1 server(s)
 state dir                  ok    data
-database                   ok    data/slb.sqlite3 (schema 1)
+database                   ok    data/slb.sqlite3 (schema 7)
 listenbrainz               ok    token valid for gio
-listenbrainz ids           ok    100 sampled — recording_mbid 97, track_mbid 95, release_mbid 97, artist_mbids 95
-listenbrainz fields        ok    100 sampled — release_name 98, duration_ms 90, tracknumber 80
+listenbrainz ids           ok    100 sampled: recording_mbid 97, track_mbid 95, release_mbid 97, artist_mbids 95
+listenbrainz fields        ok    100 sampled: release_name 98, duration_ms 90, tracknumber 80
 listenbrainz sources       ok    listenbrainz-mpd: 80 (100% mbid), multi-scrobbler: 20 (13% mbid)
 server 'lms' ping          ok    https://music.example.com/lms/rest
-server 'lms' flavour       ok    type lms, version 0.22.0, openSubsonic true, kind lms (detected), exclude_sources = [LMS] (default)
+server 'lms' flavour       ok    type lms, version 3.84.0, openSubsonic true, kind lms (detected), exclude_sources = [LMS] (default)
 server 'lms' extensions    ok    apiKeyAuthentication, formPost
 server 'lms' album list    ok    500 release(s) on the first page
 server 'lms' album detail  ok    9 song(s), 9 with musicBrainzId
@@ -88,26 +79,27 @@ python3 -m venv .venv
 
 ## Configuration
 
-Environment only, one server (primary serve mode):
+Environment variables are enough for one server in serve mode:
 
 ```console
 export INGRESS_TOKEN=choose-a-secret
 export SUBSONIC_URL=https://music.example.com/lms/rest
 export SUBSONIC_API_KEY=...
 slb serve
-# or simply `slb`: serve is the default command
 ```
 
-A config file is optional and can supply structure for several servers; secrets may stay in the
-environment or in files. Precedence: **CLI flag > environment > file > default**. Generate a
-commented starter with `slb config init` (or copy [`config.example.toml`](config.example.toml))
-to `config.toml` (git-ignored) and edit.
+`slb` without a command runs `serve` as well.
+
+A TOML file is optional and is useful for multiple servers or for keeping non-secret settings
+in one place. Secrets can stay in the environment or in mounted files. Precedence is CLI flag,
+then environment, then file, then default. Generate a starter file with `slb config init`, or
+copy [`config.example.toml`](config.example.toml) to `config.toml` (git-ignored) and edit it.
 
 ```toml
 state_dir = "data"
 log_level = "INFO"
 
-# Primary workflow: used by `slb serve` (also the default when running `slb`).
+# Used by `slb serve` (also the default when running `slb`).
 [ingress]
 listen        = "0.0.0.0:9078"
 protocol      = "listenbrainz"    # listenbrainz | maloja | both
@@ -115,7 +107,7 @@ history_limit = 5
 token_file    = "/run/secrets/ingress_token"
 username      = "slb"
 
-# Optional alternative: used by `slb sync` and `slb run` (polling ListenBrainz).
+# Used by `slb sync` and `slb run` (polling ListenBrainz).
 # [listenbrainz]
 # poll_interval = "5m"
 # overlap       = "10m"
@@ -127,8 +119,8 @@ batch_size   = 50
 max_attempts = 12
 rate_limit   = 5
 yield_time   = "10ms"          # pause per indexed row; 0 disables
-log_only     = false           # log/match only; never call Subsonic scrobble
-search_only  = false           # match by search3 only; no crawl, preserve index
+log_only     = false           # log/match only; do not call Subsonic scrobble
+search_only  = false           # match by search3 only; keep the library index
 
 [[server]]
 name          = "lms"
@@ -140,30 +132,30 @@ client_name   = "slb-adapter"
 api_version   = "1.16.0"
 verify_tls    = true
 timeout       = "15s"
-# Optional override; normally the flavour is detected from the OpenSubsonic response root.
+# Optional override; normally detected from the OpenSubsonic response root.
 # kind        = "lms"
 # Derived from the flavour when absent (lms -> ["LMS"], navidrome -> ["navidrome"]).
 # An explicit empty list disables exclusion.
 # exclude_sources = ["LMS"]
 ```
 
-The command selects the ingest path: `slb serve` (and bare `slb`) uses `[ingress]`, while
-`slb sync` / `slb run` use `[listenbrainz]`. Both sections can live in the same config file.
+`slb serve` uses `[ingress]`, while `slb sync` and `slb run` use `[listenbrainz]`. Both
+sections can be present in the same file.
 
-Lookup order when `--config` is not given: `$SLB_CONFIG`, `/data/config.toml`, `./config.toml`,
-`~/.config/slb/config.toml`.
+Without `--config`, configuration is looked up in this order: `$SLB_CONFIG`,
+`/data/config.toml`, `./config.toml`, `~/.config/slb/config.toml`.
 
 ### Environment variables
 
 | Variable | Meaning |
 |---|---|
-| `INGRESS_TOKEN` | Token/API key required from scrobble submitters for `slb serve` |
+| `INGRESS_TOKEN` | Token/API key required from submitters for `slb serve` |
 | `INGRESS_LISTEN` | Ingress bind address, defaults to `127.0.0.1:9078` |
 | `INGRESS_PROTOCOL` | `listenbrainz` (default), `maloja`, or `both` |
 | `INGRESS_USERNAME` | Name returned by `/1/validate-token`, defaults to `slb` |
 | `INGRESS_HISTORY_LIMIT` | Max recent listens returned by history endpoints, defaults to `5`; `0` disables |
-| `SLB_LOG_ONLY` | `true` logs/matches listens without scrobbling to Subsonic (`adapter.log_only`) |
-| `SLB_SEARCH_ONLY` | `true` matches with `search3` only, no crawl/index (`adapter.search_only`); index preserved |
+| `SLB_LOG_ONLY` | `true` logs and matches listens without scrobbling to Subsonic (`adapter.log_only`) |
+| `SLB_SEARCH_ONLY` | `true` matches with `search3` only, without crawling or indexing (`adapter.search_only`) |
 | `SUBSONIC_URL` | Server base URL; `/rest` is appended when missing |
 | `SUBSONIC_API_KEY` | API key (`apikey` auth, or the token secret for `token` auth) |
 | `SUBSONIC_USERNAME` | Required for `token`/`password` auth |
@@ -182,54 +174,51 @@ Lookup order when `--config` is not given: `$SLB_CONFIG`, `/data/config.toml`, `
 | `STATE_DIR` | Where the SQLite file lives; defaults to `data` |
 | `SLB_CONFIG`, `LOG_LEVEL` | Config path and log level |
 
-The `SUBSONIC_*` variables describe a **single** server. With more than one `[[server]]` block
-they are ignored — a single variable cannot identify which server it belongs to — so set
-`api_key`/`api_key_file` per server in the file instead.
+The `SUBSONIC_*` variables describe one server. When the file contains more than one
+`[[server]]` block they are ignored, because a single set of variables cannot identify which
+server it applies to. Set `api_key`/`api_key_file` per server in the file instead.
 
 Each `[[server]]` accepts `enabled = true|false` (default `true`). Disabled servers are skipped
-by `slb sync`, `slb serve`, `slb doctor` and `slb report`, and a disabled server's credentials
-are not validated; at least one server must remain enabled.
+by `slb sync`, `slb serve`, `slb doctor` and `slb report`, and their credentials are not
+validated. At least one server must remain enabled.
 
 Credentials are redacted from logs and from `slb config show`.
 
 ### ListenBrainz echo
 
-`exclude_sources` stops the adapter from writing back listens the server produced itself. It is
-derived from the server flavour when not configured — `lms` excludes `LMS`, `navidrome` excludes
-`navidrome` — and `slb doctor` prints the detected `type`, `serverVersion` and every derived
-default. That
-lets you keep the server's own ListenBrainz export enabled — the usual way for playback inside
-the server to reach ListenBrainz — while player-originated listens still arrive through this
-adapter. Keep the server's **Last.fm** backend off in that setup: ListenBrainz dedupes the
-identical re-submission, Last.fm does not.
+`exclude_sources` prevents the adapter from writing back listens that a server produced itself.
+When not configured, it is derived from the detected server flavour: `lms` excludes `LMS` and
+`navidrome` excludes `navidrome`. `slb doctor` prints the detected `type`, `serverVersion` and
+any derived default.
+
+This lets you keep a server's own ListenBrainz export enabled while player listens arrive
+through the adapter. Keep the server's Last.fm export off in that setup: ListenBrainz
+deduplicates identical re-submissions, while Last.fm does not.
 
 ## Commands
 
 | Command | Purpose |
 |---|---|
-| `slb` / `slb serve` | **Primary/default:** serve the configured ListenBrainz/Maloja-compatible ingress and scrobble continuously |
-| `slb run` | Autonomous alternative: continuous poll loop, every `listenbrainz.poll_interval`, fetch new listens, deliver, retry errors with backoff |
+| `slb` / `slb serve` | Serve the ListenBrainz/Maloja ingress and scrobble continuously (default) |
+| `slb run` | Poll ListenBrainz continuously, deliver new listens and retry errors with backoff |
 | `slb run --poll-interval DURATION` | Override the ListenBrainz poll interval for this run (e.g. `30s`, `5m`) |
-| `slb sync` | One-off poll: read the newest listens, index the library if stale, scrobble the new ones |
-| `slb sync --dry-run` | Same, but match and report only — no scrobbles, no delivery rows |
+| `slb sync` | One-off poll: read new listens, index the library if stale, scrobble them |
+| `slb sync --dry-run` | Match and report without scrobbling or writing delivery rows |
 | `slb sync --refresh` | Force a full crawl even if the index is still fresh |
 | `slb sync --backfill MODE` | Override the history policy for this run (`none`, `all`, `latest:N`, `N`, `YYYY-MM-DD`) |
-| `slb doctor` | Probe config, database, configured ListenBrainz/ingress and every server, printing detected flavour and defaults; non-zero on failure |
+| `slb doctor` | Probe config, database, ListenBrainz/ingress and every server; exits non-zero on failure |
 | `slb config show` | Print the effective configuration with secrets redacted |
 | `slb config init [--path PATH] [--force] [--stdout]` | Write a commented starter `config.toml` (mode `0600`; refuses to overwrite without `--force`) |
 | `slb report` | Offline report from SQLite: matching tiers per server and `not_owned` vs `ambiguous` |
 
-Running `slb` with no command is equivalent to `slb serve`. `slb run` uses
-`listenbrainz.poll_interval` (or `--poll-interval`) between passes and `listenbrainz.overlap` to
-re-read recent listens that arrive slightly out of order. Failed passes or deliveries are retried
-with exponential backoff (5s up to the poll interval).
+`slb run` uses `listenbrainz.poll_interval` (or `--poll-interval`) between passes and
+`listenbrainz.overlap` to re-read recent listens that arrive slightly out of order. Failed
+passes and deliveries are retried with exponential backoff (5s up to the poll interval).
 
 ## Serve mode (default): emulating ListenBrainz or Maloja
 
-`slb serve` (and bare `slb`) accepts scrobbles over HTTP instead of reading ListenBrainz. This is
-the primary integration point for [Multi-Scrobbler](https://foxxmd.github.io/multi-scrobbler/) and any client that can scrobble to a custom
-ListenBrainz or Maloja URL. Incoming listens land in the same SQLite ledger and are matched and
-delivered immediately to the configured Subsonic servers.
+`slb serve` accepts scrobbles over HTTP. Incoming listens are stored in the same SQLite ledger
+and matched and delivered to the configured Subsonic servers.
 
 ```toml
 [ingress]
@@ -240,11 +229,8 @@ token         = "choose-a-secret"   # or INGRESS_TOKEN / token_file
 username      = "slb"               # returned by /1/validate-token
 ```
 
-Start it with:
-
 ```console
 slb serve
-# or simply: slb (serve is the default command)
 ```
 
 Implemented endpoints:
@@ -255,24 +241,23 @@ Implemented endpoints:
 | Maloja | `GET /apis/mlj_1/serverinfo`, `GET /apis/mlj_1/test`, `POST /apis/mlj_1/newscrobble` (JSON, form or query), `GET /apis/mlj_1/scrobbles` |
 | Both | `GET /healthz` |
 
-History endpoints read the adapter's own stored listens, so [Multi-Scrobbler](https://foxxmd.github.io/multi-scrobbler/)'s startup preload and
-duplicate check work instead of treating the first fetch as an error. They are capped to the most
-recent `ingress.history_limit` listens (default `5`); set it to `0` to return no history and only
-accept new scrobbles. `playing_now` is accepted but not queued, as in the rest of the design. The
-token is required for submissions and is never logged.
+History endpoints read from the adapter's stored listens, so a scrobbler's startup preload and
+duplicate check work as expected. They return at most the most recent `ingress.history_limit`
+listens (default `5`); set it to `0` to return no history and only accept new scrobbles.
+`playing_now` is accepted but not queued. The token is required for submissions and is never
+logged.
 
-Each successful delivery logs the matched track and target server, and the pass summary counts
-scrobbles per Subsonic server (`delivered 3 scrobbles to Subsonic (lms 3)` means three
-listen/server scrobbles were accepted by `lms`; with two enabled servers one listen produces two
-deliveries). Excluded sources and ledger echoes also produce per-listen INFO lines in serve
-mode, e.g. `skipped excluded source on 'navidrome': 'Title' by 'Artist' (sources: navidrome-proxy)`.
+Successful deliveries are logged with the matched track and target server. Pass summaries
+count scrobbles per Subsonic server: `delivered 3 scrobbles to Subsonic (lms 3)` means three
+listen/server scrobbles were accepted by `lms`. With two enabled servers, one listen produces
+two deliveries. Excluded sources and ledger echoes also log an INFO line per listen, for
+example `skipped excluded source on 'navidrome': 'Title' by 'Artist' (sources: navidrome-proxy)`.
 
 ### [Multi-Scrobbler](https://foxxmd.github.io/multi-scrobbler/)
 
-Configure one [Multi-Scrobbler](https://foxxmd.github.io/multi-scrobbler/) **Client** pointing at the adapter. In an existing setup this is
-an additive change: keep the clients you already have and add the adapter as another client;
-[Multi-Scrobbler](https://foxxmd.github.io/multi-scrobbler/) will submit listens to it, and the adapter delivers them to the configured
-Subsonic servers. The token must match `ingress.token`.
+Add one [Multi-Scrobbler](https://foxxmd.github.io/multi-scrobbler/) Client pointing at the
+adapter. In an existing setup, keep the clients you already have and add the adapter as another
+client. The token must match `ingress.token`.
 
 [ListenBrainz Client](https://foxxmd.github.io/multi-scrobbler/configuration/clients/listenbrainz/):
 
@@ -293,82 +278,66 @@ MALOJA_URL=http://slb:9078
 MALOJA_API_KEY=choose-a-secret
 ```
 
-A server or player that supports a custom ListenBrainz URL can also point directly at the
-adapter (`http://slb:9078`, with `/1/` depending on the client). Keep the ingress port on
-localhost, a trusted LAN or a container network: the token is the only authentication.
+A player that supports a custom ListenBrainz URL can also point directly at the adapter
+(`http://slb:9078`, with `/1/` depending on the client). Keep the ingress port on localhost, a
+trusted LAN or a container network, since the token is the only authentication.
 
-### Log-only testing (existing scrobbler still active)
+### Log-only testing
 
-To try the adapter while your current scrobbling solution still writes to Subsonic, enable:
+To try the adapter while an existing scrobbler still writes to Subsonic:
 
 ```toml
 [adapter]
 log_only = true
 ```
 
-or set `SLB_LOG_ONLY=true`. Incoming scrobbles are accepted and logged immediately, matched
-against the library, and recorded as `logged` deliveries; the Subsonic `scrobble` endpoint is
-**never called**. Because test listens are not left pending, disabling `log_only` later does
-not replay them into Subsonic. `slb doctor` shows `log_only` as enabled, and `slb report` shows
-`logged` delivery counts.
+or set `SLB_LOG_ONLY=true`. Incoming scrobbles are logged and matched, and deliveries are
+recorded as `logged`; the Subsonic `scrobble` endpoint is not called. Because test listens are
+not left pending, turning `log_only` off later does not replay them into Subsonic. `slb doctor`
+shows `log_only` as enabled, and `slb report` includes `logged` delivery counts.
 
 ### Incremental refresh
 
-In indexed mode the adapter refreshes new music without a full crawl:
+In indexed mode the adapter can pick up new music without a full crawl:
 
-- `scan_poll_interval` (default `10m`) polls `getScanStatus`; the `scanning: true → false`
-  edge triggers an incremental pass.
-- `incremental_interval` (default `1h`) is the safety net if the scan edge is missed
-  (or the server has no `getScanStatus`).
-- The pass walks `getAlbumList2?type=newest` and stops at the first already-indexed/empty
-  album, adding only new songs; a full crawl is never run while `scanning = true`.
-- **Limitation:** there is no modified timestamp on albums, so modified/retagged albums and
-  tracks added/removed inside an existing album are only repaired by the periodic full crawl
-  (`crawl_interval`, default `168h`) or `slb sync --refresh`. Deletions also need the full
-  crawl prune.
+- `scan_poll_interval` (default `10m`) polls `getScanStatus`. A `scanning: true -> false` edge
+  starts an incremental pass.
+- `incremental_interval` (default `1h`) runs the pass periodically if the scan edge was missed
+  or the server has no `getScanStatus`.
+- The pass walks `getAlbumList2?type=newest` until it reaches an already-indexed or empty
+  album, adding new songs only. A full crawl is not started while `scanning = true`.
+- Albums have no modified timestamp, so modified or retagged albums and tracks added or removed
+  inside an existing album are handled by the periodic full crawl (`crawl_interval`, default
+  `168h`) or `slb sync --refresh`. Deletions are pruned by the full crawl as well.
 
-### Search-only matching (no library index)
+### Search-only matching
 
-To run without crawling/indexing (much lower server load and RAM/disk footprint, suitable for
-low-power devices):
+To run without crawling or indexing:
 
 ```toml
 [adapter]
 search_only = true
 ```
 
-or set `SLB_SEARCH_ONLY=true`. Each pending listen queries `search3` by title and feeds the
-returned candidates through the same deterministic matcher; ambiguity is still never guessed.
-This is less accurate than indexing (LMS `search3` is title-only, song nodes carry no release
-MBID, and results are capped) and makes one search request per pending listen, but it avoids
-the full crawl and large in-memory index.
+or set `SLB_SEARCH_ONLY=true`. Each pending listen queries `search3` by title and sends the
+results through the same matcher. This uses less disk and RAM and avoids a full crawl, but it
+is less accurate (LMS `search3` is title-only, song nodes have no release MBID, and results
+are capped) and makes one search request per pending listen.
 
-**Non-destructive:** search-only never crawls, clears, prunes or overwrites `track_index` /
-crawl state. The existing SQLite index is preserved untouched and reused if you later switch
-back to indexed mode while it is still fresh. In search-only mode `slb report` skips offline
-index matching and reports stored delivery states; `slb doctor` shows `search_only` enabled.
-
-### Run mode (alternative)
-
-For autonomous operation without a pushing client:
-
-```console
-slb run    # continuous; polls ListenBrainz every listenbrainz.poll_interval
-slb sync   # one-off pass
-```
-
-Run mode uses `[listenbrainz]` and requires `listenbrainz.token` (`LISTENBRAINZ_TOKEN`). It
-matches the same ledger/index/matcher; the trade-off vs serve mode is poll latency.
+Search-only mode does not modify `track_index` or crawl state. An existing index is preserved
+and reused if you switch back to indexed mode while it is still fresh. In this mode
+`slb report` skips offline index matching and reports stored delivery states, and `slb doctor`
+shows `search_only` enabled.
 
 ### Instance identity (optional proxy)
 
-Both LMS and Navidrome hardcode the origin string they send to ListenBrainz (`LMS` and
-`navidrome`), so `exclude_sources` cannot tell two servers of the same kind apart. Per-instance
-markers are provided by the separate
-[`listenbrainz-proxy`](https://gitea.bustocastle.xyz/GioF71/listenbrainz-proxy) project: point
-each server's ListenBrainz endpoint at its own proxy, then set `exclude_sources` to that
-marker. Set the proxy base URL as `proxy_url` on the server and `slb doctor` will probe
-`/healthz` and fail if the reported marker is not in the effective `exclude_sources`.
+LMS and Navidrome hardcode the origin string they send to ListenBrainz (`LMS` and
+`navidrome`), so `exclude_sources` cannot distinguish two servers of the same kind. The
+separate [`listenbrainz-proxy`](https://gitea.bustocastle.xyz/GioF71/listenbrainz-proxy)
+project can rewrite that marker per instance. Point each server's ListenBrainz endpoint at its
+own proxy, then set `exclude_sources` to the proxy's marker. Set `proxy_url` on the server and
+`slb doctor` probes `/healthz` and fails if the reported marker is not in the effective
+`exclude_sources`.
 
 ```toml
 [[server]]
@@ -377,9 +346,9 @@ proxy_url   = "http://proxy:8080"
 exclude_sources = ["lms-shared"]
 ```
 
-## How much history
+## History backfill
 
-`listenbrainz.backfill` decides what happens on the first run, once:
+`listenbrainz.backfill` controls what happens on the first run, once:
 
 | Value | Effect |
 |---|---|
@@ -388,17 +357,17 @@ exclude_sources = ["lms-shared"]
 | `all` | Walk the entire history |
 | `YYYY-MM-DD` | Everything since that date |
 
-The choice is recorded in `ingest_state` and not repeated. A later `slb sync --backfill all`
-continues from where the previous import stopped, so escalating is safe, and re-running a
-policy that is already covered does nothing:
+The chosen policy is stored in `ingest_state` and not repeated. A later
+`slb sync --backfill all` continues from where the previous import stopped, so a deeper policy
+picks up the remaining history. Re-running a policy that is already covered does nothing:
 
 ```
 listens: fetched 100, new 100
 backfill: latest:100, 100 imported (complete)
 ```
 
-Note that a full backfill writes years of listens into the server's play counts, which feeds its
-recommendations. `latest:100` is the cautious default for that reason.
+A full backfill writes years of listens into the server's play counts, which affects its
+recommendations. That is why `latest:100` is the default.
 
 ## First run
 
@@ -418,31 +387,29 @@ scrobbled 0, failed 0
 database: index holds 540 tracks, 100 stored listens (deliveries: none)
 ```
 
-`--dry-run` matches and reports but writes no delivery rows and scrobbles nothing. Drop the flag
-to deliver; the run then ends with `scrobbled 93, failed 0` and the `database:` line shows each
-delivery state.
+`--dry-run` matches and reports without writing delivery rows or scrobbling. Without the flag,
+the run ends with `scrobbled 93, failed 0` and the `database:` line shows each delivery state.
 
-Progress lines are **time samples of cumulative counters**, not page totals — they are printed at
-most every 2 s, so consecutive lines may differ by more or less than a page. `albums complete:`
-is the exact album count, printed once when the album phase ends. Albums are paged first because
-their response carries the release MBID that song nodes lack, so the song counter stays at `0`
-until then.
+Progress lines are time samples of cumulative counters, printed at most every 2 seconds, so
+consecutive lines may differ by more or less than one page. `albums complete:` is the final
+album count, printed once when the album phase ends. Albums are paged before songs because
+their response contains the release MBID that song nodes lack, so the song counter stays at
+`0` until the album phase finishes.
 
-The crawl only runs when the index is empty or older than `crawl_interval` (default `168h`), so a
-normal sync of a large library is seconds, not minutes:
+A crawl runs only when the index is empty or older than `crawl_interval` (default `168h`), so
+a normal sync with an existing index is quick:
 
 ```
 library: reused the existing index (199046 tracks, crawled 3.2h ago)
 ```
 
-Use `slb sync --refresh` to force a crawl after adding music. A full crawl of 199 046 tracks
-takes ~10 minutes and ~430 requests — the song phase dominates, because the server builds a full
-song object (including a play-count query) per track.
+Use `slb sync --refresh` to force a crawl after adding music. A full crawl of about 200k tracks
+takes around 10 minutes and 430 requests; most of the time is spent in the song phase, because
+the server builds a full song object for each track.
 
-The crawl pages `search3` with an empty query — one request per 500 items, so a few thousand
-tracks take seconds. Servers that return nothing for an empty query fall back to
-`getAlbumList2` + `getAlbum`, which takes minutes; `slb doctor` reports which path will be used.
-Progress is printed every 2 seconds.
+The crawl pages `search3` with an empty query, one request per 500 items. Servers that return
+nothing for an empty query fall back to `getAlbumList2` followed by `getAlbum`, which takes
+longer. `slb doctor` reports which path will be used.
 
 ## Docker / Podman
 
@@ -454,16 +421,17 @@ Multi-platform images (`linux/amd64`, `linux/arm64/v8`, `linux/arm/v7`) are publ
   as `ghcr.io/giof71/subsonic-listenbrainz-adapter`
 
 Both registries carry the same tags. GitHub Actions publishes them when a `v*` tag is pushed;
-the workflow can also be dispatched manually with an explicit tag.
+the workflow can also be run manually with an explicit tag.
 
 ```console
 podman pull giof71/subsonic-listenbrainz-adapter:latest
 # or: podman pull ghcr.io/giof71/subsonic-listenbrainz-adapter:latest
 ```
 
-The examples below use the Docker Hub name; substitute
-`ghcr.io/giof71/subsonic-listenbrainz-adapter` to pull from GHCR instead.
-Build locally instead with:
+The examples below use the Docker Hub name. Substitute
+`ghcr.io/giof71/subsonic-listenbrainz-adapter` to use GHCR.
+
+To build locally:
 
 ```console
 podman build -t giof71/subsonic-listenbrainz-adapter:latest .
@@ -474,7 +442,7 @@ Mount a state directory at `/data` containing the SQLite database and, optionall
 `config.toml`. The image reads `/data/config.toml` automatically; `state_dir = "data"`
 resolves inside the mounted volume.
 
-Default command (serve mode, expose the ingress port):
+Start serve mode:
 
 ```console
 podman run --rm -p 9078:9078 \
@@ -483,10 +451,9 @@ podman run --rm -p 9078:9078 \
   giof71/subsonic-listenbrainz-adapter:latest
 ```
 
-With no command the container starts `serve` (the same CLI default as bare `slb`); pass
-`doctor`, `run`, `sync`, `report`, etc. as the container command to override it. An alternative
-to mounting `config.toml` is to supply the documented
-environment variables (`.env.example`) with `-e` or `--env-file`.
+With no command the container starts `serve`, the same default as the `slb` CLI. Pass `doctor`,
+`run`, `sync`, `report` and so on as the container command to override it. Instead of mounting
+`config.toml`, you can pass the variables from `.env.example` with `-e` or `--env-file`.
 
 One-off poll or diagnostics:
 
@@ -510,23 +477,23 @@ Compose examples are included:
 - [`compose.config.yaml`](compose.config.yaml): mount `./config.toml` read-only at
   `/data/config.toml` and `./data` at `/data`; configure `[ingress]` with
   `listen = "0.0.0.0:9078"` in the config. It runs as `${SLB_UID:-1000}:${SLB_GID:-1000}`
-  so database files in `./data` get your host ownership; ensure `./data` is writable by
-  that user (and `config.toml` readable).
+  so database files in `./data` get your host ownership. Make sure `./data` is writable by
+  that user and `config.toml` is readable.
 
 ```console
 podman compose -f compose.env.yaml up -d
 podman compose -f compose.config.yaml up -d
 ```
 
-On SELinux hosts (Podman) append `:Z` to the bind mounts, for example
+On SELinux hosts with Podman, append `:Z` to the bind mounts, for example
 `./config.toml:/data/config.toml:ro,Z`.
 
 ## Debugging (VS Code)
 
-`.vscode/launch.json` provides run/debug targets with `slb serve` first (primary/default),
-followed by `slb run`, `slb sync` (and its `--dry-run`), `slb doctor`, `slb config show`,
-`slb report`, the test suite and the current file. Every target uses the project's virtualenv
-and the `config.toml` in the workspace root (auto-discovered):
+`.vscode/launch.json` provides run and debug targets for `slb serve` (first), `slb run`,
+`slb sync` (and `--dry-run`), `slb doctor`, `slb config show`, `slb report`, the test suite and
+the current file. Every target uses the project virtualenv and the `config.toml` in the
+workspace root (auto-discovered):
 
 ```console
 cp config.example.toml config.toml    # then fill in; config.toml is git-ignored
@@ -538,7 +505,7 @@ The same configuration works from a shell:
 .venv/bin/slb doctor
 ```
 
-Environment variables remain available as an optional alternative; see `.env.example`.
+Environment variables remain available as an alternative; see `.env.example`.
 
 ## Development
 
@@ -553,7 +520,7 @@ Locally:
 .venv/bin/mypy src/slb
 ```
 
-Tests are offline: HTTP is exercised through `httpx.MockTransport`.
+Tests are offline. HTTP is exercised through `httpx.MockTransport`.
 
 ## Licence
 

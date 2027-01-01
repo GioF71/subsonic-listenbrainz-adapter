@@ -1,9 +1,9 @@
 # Subsonic ListenBrainz Adapter
 
-A lightweight scrobble bridge for Subsonic/OpenSubsonic music servers such as LMS and Navidrome.
-It accepts ListenBrainz- and Maloja-compatible scrobbles over HTTP, matches each listen against
-your library, and delivers it to one or more configured servers. A local SQLite ledger keeps
-delivery idempotent across restarts and retries.
+A scrobble bridge for Subsonic/OpenSubsonic music servers such as LMS and Navidrome. It accepts
+ListenBrainz- and Maloja-compatible scrobbles over HTTP, matches each listen against your
+library, and delivers it to one or more configured servers. A local SQLite database tracks
+deliveries so restarts and retries do not duplicate scrobbles.
 
 - Source code and full documentation: https://github.com/GioF71/subsonic-listenbrainz-adapter
 - Example configuration: https://github.com/GioF71/subsonic-listenbrainz-adapter/blob/main/config.example.toml
