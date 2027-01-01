@@ -1,0 +1,84 @@
+# Subsonic ListenBrainz Adapter
+
+A lightweight scrobble bridge for Subsonic/OpenSubsonic music servers such as LMS and Navidrome.
+It accepts ListenBrainz- and Maloja-compatible scrobbles over HTTP, matches each listen against
+your library, and delivers it to one or more configured servers. A local SQLite ledger keeps
+delivery idempotent across restarts and retries.
+
+- Source code and full documentation: https://github.com/GioF71/subsonic-listenbrainz-adapter
+- Example configuration: https://github.com/GioF71/subsonic-listenbrainz-adapter/blob/main/config.example.toml
+- Licence: MIT
+
+## Platforms
+
+Multi-platform images are published for:
+
+- `linux/amd64`
+- `linux/arm64/v8`
+- `linux/arm/v7`
+
+## Quick start
+
+Serve mode is the default and does not require a command. The container listens on port `9078`
+and stores its SQLite database under `/data`.
+
+```console
+docker run -d \
+  --name slb \
+  --restart unless-stopped \
+  -p 9078:9078 \
+  -v slb-data:/data \
+  -e INGRESS_LISTEN=0.0.0.0:9078 \
+  -e INGRESS_TOKEN=choose-a-secret \
+  -e SUBSONIC_URL=https://music.example.com/lms/rest \
+  -e SUBSONIC_API_KEY=your-api-key \
+  giof71/subsonic-listenbrainz-adapter:latest
+```
+
+Point your scrobbler at the adapter using the configured ingress token. Use
+`-e INGRESS_PROTOCOL=both` to expose both ListenBrainz and Maloja APIs; the default is
+`listenbrainz`. Keep the ingress port on localhost, a trusted LAN or a container network.
+
+To configure multiple servers or options in a file, mount a `config.toml` at
+`/data/config.toml`:
+
+```console
+docker run -d \
+  --name slb \
+  --restart unless-stopped \
+  -p 9078:9078 \
+  -v slb-data:/data \
+  -v ./config.toml:/data/config.toml:ro \
+  giof71/subsonic-listenbrainz-adapter:latest
+```
+
+The image runs as a non-root user (UID `10001`). Its data volume must be writable by that user,
+or mount a host directory with suitable ownership.
+
+## Configuration
+
+The main environment variables for serve mode are:
+
+| Variable | Purpose |
+|---|---|
+| `INGRESS_TOKEN` | Token/API key required from scrobble submitters |
+| `INGRESS_LISTEN` | Bind address inside the container; use `0.0.0.0:9078` when publishing the port |
+| `INGRESS_PROTOCOL` | `listenbrainz`, `maloja`, or `both` |
+| `SUBSONIC_URL` | Subsonic/OpenSubsonic server base URL |
+| `SUBSONIC_API_KEY` | Server API key |
+| `SLB_LOG_ONLY` | `true` matches and logs listens without scrobbling to Subsonic |
+| `SLB_SEARCH_ONLY` | `true` matches with `search3` only and skips the library index |
+
+Run `doctor` to verify configuration and server connectivity:
+
+```console
+docker run --rm \
+  -v slb-data:/data \
+  -e INGRESS_TOKEN=choose-a-secret \
+  -e SUBSONIC_URL=https://music.example.com/lms/rest \
+  -e SUBSONIC_API_KEY=your-api-key \
+  giof71/subsonic-listenbrainz-adapter:latest doctor
+```
+
+See the source README for all environment variables, config file options, poll mode (`slb run` /
+`slb sync`) and supported scrobbler integrations.
