@@ -151,8 +151,12 @@ To avoid writing back plays that a server exported to ListenBrainz:
   `(listened_at, recording_mbid)` and a different `identity`. This catches echoes whose
   identity changed through ListenBrainz metadata mapping.
 
-When multiple servers of the same kind are used, the separate `listenbrainz-proxy` project can
-rewrite the origin marker per instance. `slb doctor` can probe a per-server `proxy_url` and
+When multiple servers of the same kind are used, the separate
+[`listenbrainz-proxy`](https://github.com/GioF71/listenbrainz-proxy) project can rewrite the
+origin marker per instance. Run one proxy per marker and point each server's ListenBrainz
+endpoint at its own proxy (LMS: `listenbrainz-api-base-url = "http://proxy:8080";`, Navidrome:
+`ND_LISTENBRAINZ_BASEURL=http://proxy:8080/1/`), then set each adapter server's
+`exclude_sources` to that proxy's marker. `slb doctor` can probe a per-server `proxy_url` and
 check that its `/healthz` marker matches the effective `exclude_sources`.
 
 Keep a server's Last.fm export disabled if it also exports to ListenBrainz. ListenBrainz

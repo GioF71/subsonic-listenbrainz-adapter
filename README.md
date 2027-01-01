@@ -164,8 +164,8 @@ Without `--config`, configuration is looked up in this order: `$SLB_CONFIG`,
 | `SUBSONIC_ENABLED` | Defaults to `true`; set `false` to disable the env-configured server |
 | `SUBSONIC_VERIFY_TLS` | Defaults to `true` |
 | `SUBSONIC_KIND` | Optional flavour override (`lms`, `navidrome`); usually detected from the response root |
-| `SUBSONIC_PROXY_URL` | Optional `listenbrainz-proxy` base URL probed at `/healthz` by `slb doctor` |
-| `SUBSONIC_EXCLUDE_SOURCES` | Comma-separated sources never written back (e.g. `LMS`); set empty to disable |
+| `SUBSONIC_PROXY_URL` | Optional [`listenbrainz-proxy`](https://github.com/GioF71/listenbrainz-proxy) base URL probed at `/healthz` by `slb doctor` |
+| `SUBSONIC_EXCLUDE_SOURCES` | Comma-separated sources never written back (e.g. `LMS`, or a proxy marker); set empty to disable |
 | `LISTENBRAINZ_TOKEN` | Optional poll-mode ListenBrainz token (overrides `listenbrainz.token`/`token_file`) |
 | `LISTENBRAINZ_USER` | Optional; discovered via `/1/validate-token` when empty |
 | `LISTENBRAINZ_URL` | Defaults to `https://api.listenbrainz.org` |
@@ -193,7 +193,9 @@ any derived default.
 
 This lets you keep a server's own ListenBrainz export enabled while player listens arrive
 through the adapter. Keep the server's Last.fm export off in that setup: ListenBrainz
-deduplicates identical re-submissions, while Last.fm does not.
+deduplicates identical re-submissions, while Last.fm does not. When several servers of the
+same kind are configured, give each instance its own marker with
+[`listenbrainz-proxy`](#instance-identity-and-per-server-exclusions-optional-proxy).
 
 ## Commands
 
@@ -329,22 +331,64 @@ and reused if you switch back to indexed mode while it is still fresh. In this m
 `slb report` skips offline index matching and reports stored delivery states, and `slb doctor`
 shows `search_only` enabled.
 
-### Instance identity (optional proxy)
+### Instance identity and per-server exclusions (optional proxy)
 
 LMS and Navidrome hardcode the origin string they send to ListenBrainz (`LMS` and
-`navidrome`), so `exclude_sources` cannot distinguish two servers of the same kind. The
-separate [`listenbrainz-proxy`](https://gitea.bustocastle.xyz/GioF71/listenbrainz-proxy)
-project can rewrite that marker per instance. Point each server's ListenBrainz endpoint at its
-own proxy, then set `exclude_sources` to the proxy's marker. Set `proxy_url` on the server and
-`slb doctor` probes `/healthz` and fails if the reported marker is not in the effective
-`exclude_sources`.
+`navidrome`), so `exclude_sources` cannot distinguish two servers of the same kind. Use
+[`listenbrainz-proxy`](https://github.com/GioF71/listenbrainz-proxy) to give each server
+instance its own marker: the proxy is a transparent reverse proxy that sets
+`additional_info.listening_from` on submitted listens and passes everything else through
+unchanged, including `Authorization` headers, `playing_now` payloads and non-submit endpoints.
+
+Published images: `giof71/listenbrainz-proxy` on
+[Docker Hub](https://hub.docker.com/r/giof71/listenbrainz-proxy) and
+`ghcr.io/giof71/listenbrainz-proxy` on GHCR, with `linux/amd64`, `linux/arm64/v8` and
+`linux/arm/v7` images.
+
+Run one proxy per marker, for example:
+
+```console
+docker run -d \
+  --name listenbrainz-proxy-lms \
+  --restart unless-stopped \
+  -p 8080:8080 \
+  -e LISTENBRAINZ_PROXY_MARKER=lms-shared \
+  -e LISTENBRAINZ_PROXY_UPSTREAM_TOKEN=... \
+  giof71/listenbrainz-proxy:latest
+```
+
+Then point that server's ListenBrainz endpoint at the proxy and configure the adapter server with
+the same marker in `exclude_sources`:
+
+```ini
+# LMS (lms.conf): LMS appends /1/... itself
+listenbrainz-api-base-url = "http://proxy:8080";
+```
+
+```console
+# Navidrome: include /1/ because Navidrome path.Join()s endpoints onto the base URL
+ND_LISTENBRAINZ_BASEURL=http://proxy:8080/1/
+```
 
 ```toml
 [[server]]
-name        = "lms-shared"
-proxy_url   = "http://proxy:8080"
+name            = "lms-shared"
+proxy_url       = "http://proxy:8080"
 exclude_sources = ["lms-shared"]
 ```
+
+The marker matches `exclude_sources` case-insensitively, so the adapter skips only listens
+produced by that server instance. `proxy_url` is optional; when set, `slb doctor` probes
+`/healthz` and fails if the reported marker does not match the server's effective
+`exclude_sources`. Repeat the proxy service with a different marker and port for each
+same-kind server (on a shared Compose network, servers can reach it at
+`http://listenbrainz-proxy:8080` without publishing a host port).
+
+By default the server's `Authorization` header is forwarded upstream; set
+`LISTENBRAINZ_PROXY_UPSTREAM_TOKEN` to have the proxy send its own token instead.
+`LISTENBRAINZ_PROXY_UPSTREAM_URL` can target a ListenBrainz-compatible endpoint such as
+Multi-Scrobbler instead of `https://api.listenbrainz.org`. Keep the proxy on localhost, a
+trusted LAN or a container network, since it sees the upstream token.
 
 ## History backfill
 

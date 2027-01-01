@@ -56,6 +56,8 @@ crawl_interval = "168h"
 # scan_poll_interval = "10m"
 # incremental_interval = "1h"
 # exclude_sources = ["LMS"]
+# Optional per-instance marker: run https://github.com/GioF71/listenbrainz-proxy in front
+# of the server's ListenBrainz endpoint, then match its marker here and set proxy_url.
 # proxy_url = "http://proxy:8080"
 """
 

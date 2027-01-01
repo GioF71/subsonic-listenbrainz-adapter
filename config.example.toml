@@ -126,8 +126,10 @@ api_version = "1.16.0"
 verify_tls = true
 timeout = "15s"
 
-# Optional listenbrainz-proxy base URL in front of this server's ListenBrainz endpoint;
-# `slb doctor` probes /healthz and verifies its marker is in exclude_sources.
+# Optional listenbrainz-proxy base URL in front of this server's ListenBrainz endpoint
+# (https://github.com/GioF71/listenbrainz-proxy, images giof71/listenbrainz-proxy and
+# ghcr.io/giof71/listenbrainz-proxy); `slb doctor` probes /healthz and verifies its marker is
+# in exclude_sources.
 # proxy_url = "http://proxy:8080"
 
 # A full crawl of about 200k tracks is about 430 requests and 10 minutes. It only runs when

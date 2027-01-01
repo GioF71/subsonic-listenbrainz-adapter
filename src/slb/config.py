@@ -261,8 +261,9 @@ class ServerConfig:
     # advertised by the server's response root is used. Unknown values fall back to generic
     # Subsonic with a warning.
     kind: str | None = None
-    # Optional listenbrainz-proxy base URL in front of this server's ListenBrainz endpoint;
-    # probed at /healthz by `slb doctor` and compared with exclude_sources.
+    # Optional listenbrainz-proxy base URL in front of this server's ListenBrainz endpoint
+    # (https://github.com/GioF71/listenbrainz-proxy); probed at /healthz by `slb doctor` and
+    # compared with exclude_sources.
     proxy_url: str | None = None
     # Sources whose listens must not be written to this server, case-insensitive. Matched
     # against submission_client, music_service, listening_from and media_player. ``None`` means

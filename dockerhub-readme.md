@@ -100,5 +100,33 @@ docker run --rm \
   giof71/subsonic-listenbrainz-adapter:latest doctor
 ```
 
+### Per-server exclusions with listenbrainz-proxy
+
+LMS and Navidrome send fixed origin names (`LMS`, `navidrome`). If you run several servers of
+the same kind, place each server's ListenBrainz endpoint behind its own
+[listenbrainz-proxy](https://github.com/GioF71/listenbrainz-proxy) instance and use a distinct
+marker for each:
+
+```console
+docker run -d --name listenbrainz-proxy-lms \
+  -e LISTENBRAINZ_PROXY_MARKER=lms-shared \
+  -e LISTENBRAINZ_PROXY_UPSTREAM_TOKEN=... \
+  giof71/listenbrainz-proxy:latest
+```
+
+Use the matching marker in the adapter's `config.toml`:
+
+```toml
+[[server]]
+name            = "lms-shared"
+proxy_url       = "http://listenbrainz-proxy:8080"
+exclude_sources = ["lms-shared"]
+```
+
+Point LMS at `http://proxy:8080` and Navidrome at `http://proxy:8080/1/`. The adapter skips
+listens stamped with that marker so each server's own plays are not written back; `slb doctor`
+checks the proxy marker via `/healthz`. Images are available as
+`giof71/listenbrainz-proxy` on Docker Hub and `ghcr.io/giof71/listenbrainz-proxy`.
+
 See the source README for all environment variables, config file options, poll mode (`slb run` /
 `slb sync`) and supported scrobbler integrations.
