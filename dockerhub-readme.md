@@ -52,8 +52,23 @@ docker run -d \
   giof71/subsonic-listenbrainz-adapter:latest
 ```
 
-The image runs as a non-root user (UID `10001`). Its data volume must be writable by that user,
-or mount a host directory with suitable ownership.
+The image runs as a non-root user (`10001:10001`). Its data volume must be writable by that
+user. When bind-mounting a host directory, run the container as your host user instead:
+
+```console
+docker run ... --user "$(id -u):$(id -g)" -v ./data:/data ...
+```
+
+In Compose, the same override is:
+
+```yaml
+services:
+  slb:
+    image: giof71/subsonic-listenbrainz-adapter:latest
+    user: "${SLB_UID:-1000}:${SLB_GID:-1000}"
+    volumes:
+      - ./data:/data
+```
 
 ## Configuration
 
