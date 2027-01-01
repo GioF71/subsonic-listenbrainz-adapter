@@ -445,11 +445,23 @@ Progress is printed every 2 seconds.
 
 ## Docker / Podman
 
-Multi-platform images (`linux/amd64`, `linux/arm64/v8`, `linux/arm/v7`) are published to
-[Docker Hub](https://hub.docker.com/r/giof71/subsonic-listenbrainz-adapter) and
-[GitHub Container Registry](https://github.com/GioF71/subsonic-listenbrainz-adapter/pkgs/container/subsonic-listenbrainz-adapter)
-(`ghcr.io/giof71/subsonic-listenbrainz-adapter`) by GitHub Actions when a `v*` tag is pushed;
+Multi-platform images (`linux/amd64`, `linux/arm64/v8`, `linux/arm/v7`) are published to:
+
+- [Docker Hub](https://hub.docker.com/r/giof71/subsonic-listenbrainz-adapter) as
+  `giof71/subsonic-listenbrainz-adapter`
+- [GitHub Container Registry](https://github.com/GioF71/subsonic-listenbrainz-adapter/pkgs/container/subsonic-listenbrainz-adapter)
+  as `ghcr.io/giof71/subsonic-listenbrainz-adapter`
+
+Both registries carry the same tags. GitHub Actions publishes them when a `v*` tag is pushed;
 the workflow can also be dispatched manually with an explicit tag.
+
+```console
+podman pull giof71/subsonic-listenbrainz-adapter:latest
+# or: podman pull ghcr.io/giof71/subsonic-listenbrainz-adapter:latest
+```
+
+The examples below use the Docker Hub name; substitute
+`ghcr.io/giof71/subsonic-listenbrainz-adapter` to pull from GHCR instead.
 Build locally instead with:
 
 ```console

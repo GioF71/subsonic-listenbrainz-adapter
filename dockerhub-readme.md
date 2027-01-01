@@ -7,6 +7,8 @@ delivery idempotent across restarts and retries.
 
 - Source code and full documentation: https://github.com/GioF71/subsonic-listenbrainz-adapter
 - Example configuration: https://github.com/GioF71/subsonic-listenbrainz-adapter/blob/main/config.example.toml
+- GitHub Container Registry: https://github.com/GioF71/subsonic-listenbrainz-adapter/pkgs/container/subsonic-listenbrainz-adapter
+  (`ghcr.io/giof71/subsonic-listenbrainz-adapter`)
 - Licence: MIT
 
 ## Platforms
@@ -16,6 +18,9 @@ Multi-platform images are published for:
 - `linux/amd64`
 - `linux/arm64/v8`
 - `linux/arm/v7`
+
+Images are available from Docker Hub (`giof71/subsonic-listenbrainz-adapter`) and GitHub
+Container Registry (`ghcr.io/giof71/subsonic-listenbrainz-adapter`) with the same tags.
 
 ## Quick start
 
