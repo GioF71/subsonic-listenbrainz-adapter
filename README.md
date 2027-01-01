@@ -56,7 +56,8 @@ The trade-off is polling latency plus an initial backfill policy (`latest:100` b
 
 Configuration, both HTTP clients, the SQLite schema, `slb doctor`, `slb report`, continuous
 `slb serve` (primary/default: HTTP ingress emulating ListenBrainz and/or Maloja), continuous
-polling `slb run`, and one-shot `slb sync` (ingest, crawl, match, deliver) work.
+polling `slb run`, and one-shot `slb sync` (ingest, crawl, match, deliver) work. Planned tasks
+and features are tracked in [`ROADMAP.md`](ROADMAP.md).
 
 ```console
 $ slb doctor
