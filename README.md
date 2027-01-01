@@ -71,6 +71,16 @@ server 'lms' search3       ok    title-only: 20 hit(s); 'artist title': 0 hit(s)
 
 Requires Python 3.11+.
 
+From [PyPI](https://pypi.org/project/subsonic-listenbrainz-adapter/):
+
+```console
+python3 -m venv .venv
+.venv/bin/pip install subsonic-listenbrainz-adapter
+.venv/bin/slb --version
+```
+
+For development from a source checkout:
+
 ```console
 python3 -m venv .venv
 .venv/bin/pip install -e ".[dev]"
