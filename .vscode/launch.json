@@ -1,0 +1,124 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "slb serve",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "slb",
+      "args": ["serve"],
+      "cwd": "${workspaceFolder}",
+      "python": "${workspaceFolder}/.venv/bin/python",
+      "console": "integratedTerminal",
+      "justMyCode": true,
+      "presentation": { "group": "slb", "order": 1 }
+    },
+    {
+      "name": "slb run",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "slb",
+      "args": ["run"],
+      "cwd": "${workspaceFolder}",
+      "python": "${workspaceFolder}/.venv/bin/python",
+      "console": "integratedTerminal",
+      "justMyCode": true,
+      "presentation": { "group": "slb", "order": 2 }
+    },
+    {
+      "name": "slb sync",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "slb",
+      "args": ["sync"],
+      "cwd": "${workspaceFolder}",
+      "python": "${workspaceFolder}/.venv/bin/python",
+      "console": "integratedTerminal",
+      "justMyCode": true,
+      "presentation": { "group": "slb", "order": 3 }
+    },
+    {
+      "name": "slb sync --dry-run",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "slb",
+      "args": ["sync", "--dry-run"],
+      "cwd": "${workspaceFolder}",
+      "python": "${workspaceFolder}/.venv/bin/python",
+      "console": "integratedTerminal",
+      "justMyCode": true,
+      "presentation": { "group": "slb", "order": 4 }
+    },
+    {
+      "name": "slb doctor",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "slb",
+      "args": ["doctor"],
+      "cwd": "${workspaceFolder}",
+      "python": "${workspaceFolder}/.venv/bin/python",
+      "console": "integratedTerminal",
+      "justMyCode": true,
+      "presentation": { "group": "slb", "order": 5 }
+    },
+    {
+      "name": "slb config show",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "slb",
+      "args": ["config", "show"],
+      "cwd": "${workspaceFolder}",
+      "python": "${workspaceFolder}/.venv/bin/python",
+      "console": "integratedTerminal",
+      "justMyCode": true,
+      "presentation": { "group": "slb", "order": 6 }
+    },
+    {
+      "name": "slb report",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "slb",
+      "args": ["report"],
+      "cwd": "${workspaceFolder}",
+      "python": "${workspaceFolder}/.venv/bin/python",
+      "console": "integratedTerminal",
+      "justMyCode": true,
+      "presentation": { "group": "slb", "order": 7 }
+    },
+    {
+      "name": "pytest (all)",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "pytest",
+      "args": ["-q"],
+      "cwd": "${workspaceFolder}",
+      "python": "${workspaceFolder}/.venv/bin/python",
+      "console": "integratedTerminal",
+      "justMyCode": false,
+      "presentation": { "group": "tests", "order": 1 }
+    },
+    {
+      "name": "pytest (current file)",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "pytest",
+      "args": ["${file}", "-q"],
+      "cwd": "${workspaceFolder}",
+      "python": "${workspaceFolder}/.venv/bin/python",
+      "console": "integratedTerminal",
+      "justMyCode": false,
+      "presentation": { "group": "tests", "order": 2 }
+    },
+    {
+      "name": "slb (current file)",
+      "type": "debugpy",
+      "request": "launch",
+      "program": "${file}",
+      "cwd": "${workspaceFolder}",
+      "python": "${workspaceFolder}/.venv/bin/python",
+      "console": "integratedTerminal",
+      "justMyCode": true,
+      "presentation": { "group": "tests", "order": 3 }
+    }
+  ]
+}

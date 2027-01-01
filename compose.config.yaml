@@ -1,0 +1,26 @@
+# Serve mode configured by ./config.toml.
+#
+# Configure [ingress] in config.toml with listen = "0.0.0.0:9078" so the port is reachable
+# from outside the container. The SQLite database is stored in ./data, owned by
+# SLB_UID:SLB_GID (default 1000:1000).
+#
+# Start with:
+#   podman compose -f compose.config.yaml up -d
+# or:
+#   docker compose -f compose.config.yaml up -d
+
+services:
+  slb:
+    build: .
+    image: giof71/subsonic-listenbrainz-adapter:latest
+    restart: unless-stopped
+    # No command: the image defaults to serve mode when run without arguments.
+    # Run as your host user so SQLite files in ./data are owned by you.
+    # Adjust SLB_UID/SLB_GID if your account is not 1000:1000. The host ./data
+    # directory must be writable by this user.
+    user: "${SLB_UID:-1000}:${SLB_GID:-1000}"
+    volumes:
+      - ./data:/data
+      - ./config.toml:/data/config.toml:ro
+    ports:
+      - "9078:9078"

@@ -1,0 +1,62 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "subsonic-listenbrainz-adapter"
+version = "0.1.0"
+description = "Scrobble ListenBrainz listens to a Subsonic/OpenSubsonic music server"
+readme = "README.md"
+requires-python = ">=3.11"
+license = { text = "MIT" }
+dependencies = ["httpx>=0.27"]
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "ruff>=0.17", "mypy>=1.10"]
+
+[project.scripts]
+slb = "slb.cli:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/slb"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+
+[tool.ruff]
+target-version = "py311"
+line-length = 100
+
+[tool.ruff.lint]
+select = [
+    "E",    # pycodestyle
+    "F",    # pyflakes
+    "W",    # pycodestyle warnings
+    "I",    # import sorting
+    "UP",   # pyupgrade
+    "B",    # bugbear
+    "SIM",  # simplify
+    "ISC",  # implicit string concatenation
+    "FURB", # refurb
+    "RUF",  # ruff-specific
+    "PYI",  # typing style
+    "BLE",  # blind except
+    "ANN",  # type annotations
+    "C4",   # comprehensions
+    "DTZ",  # timezone-aware datetimes
+    "PIE",  # flake8-pie
+    "PT",   # pytest style
+    "PTH",  # pathlib
+    "RET",  # return statements
+    "TID",  # tidy imports
+]
+ignore = [
+    # JSON/TOML payloads and HTTP headers are genuinely dynamically typed.
+    "ANN401",
+]
+
+[tool.mypy]
+python_version = "3.11"
+strict = true
+files = ["src/slb"]

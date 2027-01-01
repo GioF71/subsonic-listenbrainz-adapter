@@ -1,0 +1,166 @@
+# Subsonic ListenBrainz adapter — sample configuration.
+#
+# Copy to config.toml (git-ignored) or mount it read-only, then edit.
+# Precedence: CLI flag > environment > this file > defaults.
+# Lookup order when --config is not given:
+#   $SLB_CONFIG, /data/config.toml, ./config.toml, ~/.config/slb/config.toml
+#
+# Keys marked (reserved) are accepted but not used yet: they belong to incremental refresh
+# and scan-edge detection, which are not implemented.
+
+# Where the SQLite database and runtime state live.
+state_dir = "data"
+
+# DEBUG, INFO, WARNING, ERROR
+log_level = "INFO"
+
+# Primary workflow: `slb serve` (also the default command for `slb` / the container)
+# accepts ListenBrainz/Maloja-compatible pushes over HTTP. Alternatively, `slb sync`
+# (one-off) and `slb run` (continuous) poll ListenBrainz.
+
+[ingress]
+# Used by `slb serve`. Address the ingress HTTP server binds to.
+listen = "127.0.0.1:9078"
+
+# Which server API to emulate:
+#   "listenbrainz"  POST /1/submit-listens, GET /1/validate-token, /1/user/... history
+#   "maloja"        POST /apis/mlj_1/newscrobble, GET /apis/mlj_1/serverinfo, test, scrobbles
+#   "both"          expose both on the same listener
+protocol = "listenbrainz"
+
+# Maximum recent listens returned by history endpoints (used by scrobblers for preload and
+# duplicate checks). Default 5; set 0 to expose no history, only accept new scrobbles.
+history_limit = 5
+
+# Required by `slb serve`. ListenBrainz clients send "Authorization: Token <token>";
+# Maloja clients send it as their API key. Prefer INGRESS_TOKEN or token_file.
+# token      = "..."
+# token_file = "/run/secrets/ingress_token"
+
+# Username returned by /1/validate-token; any username path works for history reads.
+# username = "slb"
+
+[listenbrainz]
+# Optional alternative poll source used by `slb sync` and `slb run`. Prefer the environment
+# (LISTENBRAINZ_TOKEN) or a file: a token in a config file tends to end up in git.
+# token      = "..."
+# token_file = "/run/secrets/listenbrainz_token"
+
+# Optional: discovered from the token via /1/validate-token when empty.
+# user = "your-listenbrainz-user"
+
+# API base URL; leave as is unless you proxy ListenBrainz.
+url = "https://api.listenbrainz.org"
+
+# How much history to import, once. Recorded in the database; a later, deeper policy
+# continues from where the previous import stopped.
+#   "latest:100"  the 100 most recent listens (default)
+#   "none"        no history, only listens from now on
+#   "all"         the entire history
+#   "2024-01-01"  everything since that date
+# A full backfill writes years of plays into the server's counters, which feeds its
+# recommendations — that is why the default is cautious.
+backfill = "latest:100"
+
+# Poll interval for the continuous `slb run` loop (default 5m).
+poll_interval = "5m"
+
+# Re-read window for listens that arrive slightly out of order (default 10m).
+overlap = "10m"
+
+[adapter]
+# Listens per scrobble request: the server accepts several id/time pairs in one call.
+batch_size = 50
+
+# Requests per second per server, applied between crawl pages. With ~430 requests for a
+# 200k-track library, this is the main self-imposed cost of a full crawl.
+rate_limit = 5
+
+# Small pause per indexed row (album or song), applied after each committed page. Gives the
+# music server time to breathe so playback does not stutter. Accepts ms/s/m/h/d/w or seconds;
+# 0 disables it.
+yield_time = "10ms"
+
+# Test mode: match and log listens, but never call the Subsonic scrobble endpoint.
+# Deliveries are recorded with state "logged", so enabling this later or disabling it again
+# will not replay old test listens to the server. Also honours SLB_LOG_ONLY.
+log_only = false
+
+# Search-only matching: skip the library crawl/index and query search3 per listen. Lower
+# accuracy (title-only search, no release MBID on song nodes) but much lower server/disk/RAM
+# load. Any existing index/crawl_state is preserved untouched for when this is turned off.
+# Also honours SLB_SEARCH_ONLY.
+search_only = false
+
+# (reserved) Attempts before a delivery is left as `failed`.
+# max_attempts = 12
+
+[[server]]
+name = "lms"
+# Set to false to temporarily skip this server in sync/serve, doctor and report.
+enabled = true
+url = "https://music.example.com/lms/rest"
+
+# Optional flavour override: "lms" or "navidrome". Normally omit it — the adapter reads
+# `type` from the OpenSubsonic response root on ping and derives the flavour defaults
+# automatically. Set it only for a fork or proxy that hides or misreports `type`.
+# kind = "lms"
+
+# apikey      OpenSubsonic API key — recommended for LMS
+# token       md5(api_key + salt), legacy Subsonic scheme
+# password    username + password, plain or "enc:" hex
+auth = "apikey"
+
+# Credentials: the environment wins, then a file, then an inline value.
+# api_key      = "..."
+api_key_file = "/run/secrets/lms_api_key"
+
+# Required for auth = "token" and auth = "password".
+# username      = "your-lms-user"
+# password_file = "/run/secrets/lms_password"
+
+# Sent as the Subsonic client name ("c"): keep it unique and stable. Do not use
+# "Symfonium" — LMS special-cases that name and changes search behaviour for it.
+client_name = "slb-adapter"
+
+# Subsonic protocol version ("v"). LMS validates major/minor strictly; 1.16.0 is current.
+api_version = "1.16.0"
+
+verify_tls = true
+timeout = "15s"
+
+# Optional listenbrainz-proxy base URL in front of this server's ListenBrainz endpoint;
+# `slb doctor` probes /healthz and verifies its marker is in exclude_sources.
+# proxy_url = "http://proxy:8080"
+
+# A full crawl of ~200k tracks is ~430 requests and ~10 minutes. It only runs when the
+# index is empty, when it is older than this, or with `slb sync --refresh`.
+crawl_interval = "168h"
+
+# Incremental refresh: poll getScanStatus and, on its true -> false edge or every
+# incremental_interval, fetch newly added albums from getAlbumList2?type=newest until an
+# already-indexed album is reached. Modified/retagged/deleted albums still need a full crawl.
+# scan_poll_interval   = "10m"
+# incremental_interval = "1h"
+
+# Never write back listens this server produced itself. Matched case-insensitively against
+# submission_client, music_service, listening_from and media_player. Keeps the server's own
+# ListenBrainz export usable without the adapter feeding its listens back into it.
+#
+# Derived automatically from the flavour (lms -> ["LMS"], navidrome -> ["navidrome"]) when
+# this key is absent. An explicit value wins, and an explicit empty list disables exclusion:
+# exclude_sources = []
+
+# Scan completion detection and incremental new-album refresh (once per scan edge or timeout).
+# scan_poll_interval = "10m"  # poll getScanStatus
+# incremental_interval = "1h" # safety-net check for newly added albums
+
+# More servers use the same block; index and delivery state are kept per server.
+#
+# [[server]]
+# name = "navidrome"
+# url  = "https://navidrome.example.com/rest"
+# auth = "token"
+# username = "your-user"
+# api_key_file = "/run/secrets/navidrome_token"
+# exclude_sources = ["navidrome"]
