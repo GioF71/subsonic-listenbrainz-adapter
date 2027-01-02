@@ -31,11 +31,11 @@ delivery code.
 Three loops share the SQLite database:
 
 ```text
-scrobblers / players ──► ingress (serve) ──┐
+scrobblers / players ──► ingress (serve) ───┐
                                             ├──► listens ledger ──► matcher ──► deliveries
-ListenBrainz account ──► poller (run/sync) ─┘                                  │
-                                                                               ▼
-Subsonic server ◄──────────────── library crawler ──► track index        Subsonic server
+ListenBrainz account ──► poller (run/sync) ─┘                          ▲             │
+                                                                       │             ▼
+Subsonic server ──► library crawler ──► track index ───────────────────┘      Subsonic server
 ```
 
 A few rules keep the loops independent:
